@@ -3338,8 +3338,32 @@ function renderCombos() {
 }
 
 /* CUSTOMER REVIEWS */
-const APPROVED_REVIEWS = [];
+let APPROVED_REVIEWS = [];
+const LIVE_REVIEWS_CSV_URL = "https://docs.google.com/spreadsheets/d/1Oghzph9BTPKGlJ-YbD9wvcZWHJtdoj4fU5Rlc9QTsio/export?format=csv&gid=937764226";
 let selectedRevStars = 5;
+
+async function syncLiveReviews() {
+  try {
+    const res = await fetch(`${LIVE_REVIEWS_CSV_URL}&_t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const rows = parseCsv(await res.text());
+    APPROVED_REVIEWS = rows
+      .filter(r => ["true", "yes", "1"].includes(String(r["Approved"] || "").trim().toLowerCase()))
+      .map(r => ({
+        date: (r["Date"] || "").trim(),
+        name: (r["Name"] || "").trim(),
+        city: (r["City"] || "").trim(),
+        product: (r["Product"] || "").trim(),
+        rating: Math.min(5, Math.max(1, parseInt(r["Rating"], 10) || 5)),
+        text: (r["Review"] || "").trim(),
+      }))
+      .filter(r => r.name && r.text)
+      .reverse();
+    renderReviews();
+  } catch (err) {
+    console.warn("Live reviews sync skipped:", err);
+  }
+}
 
 function initReviewSection() {
   const sel = document.getElementById("revProduct");
@@ -3348,6 +3372,7 @@ function initReviewSection() {
       PRODUCTS.map(p => `<option value="${p.name} (${p.code})">${p.name} (${p.code})</option>`).join("");
   }
   renderReviews();
+  syncLiveReviews();
 }
 
 function setReviewStars(n) {
@@ -3364,7 +3389,8 @@ function renderReviews() {
   try {
     localRevs = JSON.parse(localStorage.getItem("sujan_local_reviews") || "[]");
   } catch (e) {}
-  const all = [...APPROVED_REVIEWS, ...localRevs];
+  const seen = new Set(APPROVED_REVIEWS.map(r => `${r.name}|${r.text}`));
+  const all = [...APPROVED_REVIEWS, ...localRevs.filter(r => !seen.has(`${r.name}|${r.text}`))];
   if (!all.length) {
     listEl.innerHTML = `<p style="font-size:13px; color:var(--muted); margin:0;">No reviews yet — be the first customer to share your feedback below!</p>`;
     if (sumEl) sumEl.textContent = "Be the first to review New Sujan Store";
