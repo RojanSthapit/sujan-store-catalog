@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://rojansthapit.github.io/sujan-store-catalog/sitemap.xml
