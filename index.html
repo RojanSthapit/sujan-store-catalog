@@ -1601,6 +1601,113 @@
       font-size: 12.5px;
     }
   }
+  /* CEREMONY COMBO DEALS */
+  .combo-section {
+    max-width: 1200px;
+    margin: 18px auto 6px;
+    padding: 0 16px;
+  }
+  .combo-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .combo-head h3 {
+    margin: 0;
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 20px;
+    color: var(--accent);
+  }
+  .combo-head span {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .combo-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  @media (max-width: 780px) {
+    .combo-grid { grid-template-columns: 1fr; }
+  }
+  .combo-card {
+    background: linear-gradient(155deg, #FFFFFF 0%, #FFFBF4 100%);
+    border: 1px solid rgba(201, 162, 77, 0.55);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 4px 16px rgba(24, 20, 21, 0.04);
+  }
+  .combo-badge {
+    display: inline-block;
+    background: #FDF3DC;
+    color: #8A6116;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .combo-card h4 {
+    margin: 0;
+    font-size: 16px;
+    color: var(--text);
+  }
+  .combo-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 4px 0 8px;
+    line-height: 1.45;
+  }
+  .combo-thumbs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .combo-thumbs img {
+    width: 52px;
+    height: 52px;
+    object-fit: contain;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 3px;
+  }
+  .combo-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-top: 1px dashed var(--border);
+    padding-top: 10px;
+  }
+  .combo-price {
+    font-size: 15.5px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .combo-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 8px 13px;
+    border-radius: 9px;
+    font-weight: 700;
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .combo-btn:hover { background: var(--accent-dark); }
 </style>
 </head>
 <body>
@@ -1675,6 +1782,14 @@
     <button class="hl-nav hl-next" onclick="stepHighlight(1)" aria-label="Next">›</button>
     <div class="hl-dots" id="hlDots"></div>
   </div>
+</section>
+
+<section class="combo-section" id="comboSection" style="display:none;">
+  <div class="combo-head">
+    <h3 id="comboHeading">🎁 Wedding &amp; Ceremony Combo Bundles</h3>
+    <span id="comboSub">Save time — add a complete ceremony kit in 1 tap</span>
+  </div>
+  <div class="combo-grid" id="comboGrid"></div>
 </section>
 
 <div class="occ-wrap">
@@ -3002,9 +3117,98 @@ function resumeHighlight() {
   }
 }
 
+/* CEREMONY COMBO BUNDLES */
+const COMBO_DEFS = [
+  {
+    id: "bridal",
+    badge: "Wedding Special",
+    title: "Bridal Essential Combo",
+    desc: "Bridal Ghumto + Sindur Chopne + Embroidered Makhmal Bag",
+    groups: ["Ghumto", "Sindur Chopne", "Bag"],
+  },
+  {
+    id: "annaprasan",
+    badge: "Pasni / Rice Feeding",
+    title: "Annaprasan Ceremony Kit",
+    desc: "Annaprasan Jari Mala + Traditional Tika + Ala",
+    groups: ["Mala", "Tika", "Ala"],
+    preferKeyword: "annaprasan",
+  },
+  {
+    id: "festive",
+    badge: "Festive & Puja",
+    title: "Festive Shringar Combo",
+    desc: "Ceremonial Mala + Traditional Dhago + Hair Pin",
+    groups: ["Mala", "Dhago", "Hair Pin"],
+  },
+];
+
+function resolveComboItems(def) {
+  const picked = [];
+  for (const grp of def.groups) {
+    let found = null;
+    if (def.preferKeyword) {
+      found = PRODUCTS.find(p => p.group === grp && (p.name + " " + (p.daraz_name || "")).toLowerCase().includes(def.preferKeyword));
+    }
+    if (!found) {
+      found = PRODUCTS.find(p => p.group === grp && p.images && p.images.length);
+    }
+    if (found) picked.push(found);
+  }
+  return picked;
+}
+
+function addComboToCart(comboId) {
+  const def = COMBO_DEFS.find(c => c.id === comboId);
+  if (!def) return;
+  const items = resolveComboItems(def);
+  if (!items.length) return;
+  items.forEach(p => {
+    cart[p.code] = (cart[p.code] || 0) + 1;
+  });
+  saveState();
+  renderGrid();
+  renderCartBar();
+  showToast(`Added ${def.title} (${items.length} items) to your ${isIntlMode ? 'quote' : 'order'}!`);
+}
+
+function renderCombos() {
+  const sec = document.getElementById("comboSection");
+  const grid = document.getElementById("comboGrid");
+  if (!sec || !grid) return;
+  const cards = COMBO_DEFS.map(def => {
+    const items = resolveComboItems(def);
+    if (items.length < 2) return "";
+    const sum = items.reduce((acc, p) => acc + (p.price || 0), 0);
+    const priceLabel = isIntlMode ? "Request Bundle Quote" : (sum > 0 ? `NPR ${sum.toLocaleString()}` : "Price on Inquiry");
+    const thumbs = items.map(p => `<img src="${p.images[0]}" alt="${p.name}" title="${p.name}" loading="lazy" />`).join("");
+    return `
+      <div class="combo-card">
+        <div>
+          <span class="combo-badge">${def.badge}</span>
+          <h4>${def.title}</h4>
+          <p class="combo-sub">${def.desc}</p>
+          <div class="combo-thumbs">${thumbs}</div>
+        </div>
+        <div class="combo-foot">
+          <span class="combo-price">${priceLabel}</span>
+          <button class="combo-btn" onclick="addComboToCart('${def.id}')">${isIntlMode ? '+ Add Bundle Quote' : '+ Add Bundle'}</button>
+        </div>
+      </div>`;
+  }).filter(Boolean);
+
+  if (!cards.length) {
+    sec.style.display = "none";
+    return;
+  }
+  sec.style.display = "block";
+  grid.innerHTML = cards.join("");
+}
+
 applyLang();
 initCountryDropdown();
 renderHighlightBanner();
+renderCombos();
 renderOccasions();
 renderCategories();
 renderGrid();
